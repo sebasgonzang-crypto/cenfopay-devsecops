@@ -9,7 +9,7 @@ MarkupSafe==3.0.4
 itsdangerous==2.2.0
 click==8.5.1
 blinker==1.9.0
-PyYAML==6.0.3
+PyYAML==6.0.4
 psycopg2-binary==2.9.13
 gunicorn==27.0.0
 hvac==2.4.0
@@ -18,3 +18,5 @@ urllib3==2.8.0
 certifi==2026.10.23
 idna==3.20
 charset-normalizer==3.5.2
+msgpack==1.2.3
+setuptools==80.9.0
