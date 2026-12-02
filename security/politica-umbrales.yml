@@ -51,12 +51,12 @@ herramientas:
   bandit:              # semana 3 · HIGH, MEDIUM, LOW
     umbrales:
       HIGH: 0
-  # gitleaks:            # semana 4 · toda contraseña encontrada es SECRETO
-  #   umbrales:
-  #     SECRETO: 0
-  # registros:           # semana 4 · prueba canario: contraseñas en los registros
-  #   umbrales:
-  #     ALTA: 1
+  gitleaks:            # semana 4 · toda contraseña encontrada es SECRETO
+    umbrales:
+      SECRETO: 0
+  registros:           # semana 4 · prueba canario: contraseñas en los registros
+    umbrales:
+      ALTA: 1
 
 # Excepciones (aceptación formal de un riesgo). Todas vencen: obligan a revisarlas.
 excepciones:

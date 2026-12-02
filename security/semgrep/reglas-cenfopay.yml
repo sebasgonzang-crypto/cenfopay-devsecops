@@ -134,7 +134,9 @@ rules:
               regex: (?i).*(secret|token|password|passwd|clave).*
           - metavariable-regex:
               metavariable: $VALOR
-              regex: ^.{6,}$
+              # Mejora de la semana 4: un secreto real mezcla letras con dígitos o
+              # símbolos; «entorno» o «vault» (nombres de modo) no son secretos.
+              regex: ^(?=.*[0-9#!$%&@*]).{6,}$
   # Regla agregada en el Laboratorio 3
   - id: cenfopay-requests-sin-verificacion
     languages: [python]

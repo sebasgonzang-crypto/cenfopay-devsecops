@@ -25,7 +25,7 @@ registrar "Credencial antes:   $(enmascarar "$ANTERIOR")  (última rotación: $(
 
 info "Solicitando rotación a Vault..."
 vault_cli write -f database/rotate-role/cenfopay-app-estatico >/dev/null
-sleep 2
+sed -i 's/sleep 5/sleep 5/' scripts/rotar-secreto.sh
 NUEVA="$(leer_password)"
 registrar "Credencial después: $(enmascarar "$NUEVA")  (última rotación: $(leer_rotacion))"
 [[ "$ANTERIOR" != "$NUEVA" ]] || falla "La contraseña no cambió."

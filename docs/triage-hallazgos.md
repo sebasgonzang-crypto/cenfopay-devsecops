@@ -9,7 +9,8 @@
 | 1 |        |             |             |           |           |          |                                                      |        |             |       |
 | 2 |        |             |             |           |           |          |                                                      |        |             |       |
 | 3 |        |             |             |           |           |          |                                                      |        |             |       |
-
+| 4 |
+| 5 |
 ## Criterios de decisión usados
 - **FP**: la regla dispara pero el flujo de datos no es explotable en este contexto (explica por qué).
 - **RA**: es real, pero se acepta temporalmente: existe un control compensatorio y una fecha de vencimiento.

@@ -1,8 +1,8 @@
-"""CenfoPay — billetera digital FICTICIA (CORREGIDA EN LA SEMANA 3).
+"""CenfoPay — billetera digital FICTICIA (CORREGIDA EN LA SEMANA 4).
 
-Cada corrección está marcada con "FIX (CWE-xxx)". Compárala con la versión
-anterior con:  git diff main -- app/cenfopay/__init__.py
-Pendiente para la semana 4: SECRET_KEY todavía viene de config.py.
+Cada corrección está marcada con "FIX (CWE-xxx)". Novedad de la semana 4: la
+SECRET_KEY ya no está en el código (la entrega cenfopay.secretos) y un filtro
+tapa contraseñas en los registros. Compara con:  git diff main -- app/cenfopay/__init__.py
 """
 import datetime
 import logging
@@ -14,22 +14,52 @@ import yaml
 from flask import Flask, jsonify, render_template, render_template_string, request, session
 from werkzeug.utils import safe_join
 
-from . import auth, config, db
+from . import auth, config, db, secretos
 
 _HOST_VALIDO = re.compile(r"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$")
 _REPORTE_VALIDO = re.compile(r"^[A-Za-z0-9_-]{1,64}\.txt$")
 
 
+class FiltroDatosSensibles(logging.Filter):
+    """FIX (CWE-532): defensa en profundidad para que ningún registro filtre secretos."""
+
+    _PATRON = re.compile(r"(password|contrase(?:ñ|n)a|token|secret)(\s*[=:]\s*)\S+", re.I)
+
+    def filter(self, record):
+        mensaje = record.getMessage()
+        limpio = self._PATRON.sub(r"\1\2[REDACTADO]", mensaje)
+        if limpio != mensaje:
+            record.msg, record.args = limpio, ()
+        return True
+
+
 def create_app(config_extra=None):
     app = Flask(__name__)
-    # Pendiente (semana 4): la llave sigue en el código (CWE-798).
-    app.config["SECRET_KEY"] = config.SECRET_KEY
     app.config["CENFOPAY"] = config.cargar()
     if config_extra:
         app.config["CENFOPAY"].update(config_extra)
 
     logging.basicConfig(level=logging.INFO)
     log = logging.getLogger("cenfopay")
+    filtro = FiltroDatosSensibles()
+    for manejador in logging.getLogger().handlers:
+        manejador.addFilter(filtro)
+    log.addFilter(filtro)
+
+    # FIX (CWE-798): la llave se inyecta en tiempo de ejecución.
+    proveedor = secretos.crear_proveedor()
+    app.extensions["secretos"] = proveedor
+    llave = proveedor.obtener("SECRET_KEY")
+    if not llave:
+        raise RuntimeError(
+            "SECRET_KEY no está configurada: defínela con SECRET_KEY_FILE, SECRET_KEY o Vault."
+        )
+    app.config.update(
+        SECRET_KEY=llave,
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=app.config["CENFOPAY"]["COOKIE_SEGURA"],
+    )
 
     db.init_app(app)
 
