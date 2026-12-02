@@ -28,7 +28,31 @@ archivos_compose() {
   local s; s="$(semana_activa)"; s="${s:-0}"
   ARCHIVOS=(-f docker-compose.yml)
   if (( s >= 2 )); then ARCHIVOS+=(-f compose.endurecido.yml); fi
-  if (( s >= 4 )); then ARCHIVOS+=(-f compose.secretos.yml); fi
+  if (( s >= 4 )); then ARCHIVOS+=(-f compose.secretos.yml); preparar_archivos_secretos; fi
+}
+
+# Lee una variable de .env sin ejecutar el archivo (los valores pueden tener # o $).
+leer_env() {
+  local valor
+  valor="$(grep -m1 -E "^$1=" .env 2>/dev/null | cut -d= -f2-)"
+  valor="${valor%\"}"; valor="${valor#\"}"; valor="${valor%\'}"; valor="${valor#\'}"
+  printf '%s' "$valor"
+}
+
+# Semana 4: copia DB_PASSWORD y SECRET_KEY de .env a .secrets/ (ignorada por git)
+# para entregarlas al contenedor como archivos en /run/secrets/.
+preparar_archivos_secretos() {
+  [[ -f .env ]] || cp .env.example .env
+  mkdir -p .secrets && chmod 700 .secrets
+  local nombre variable valor
+  for par in "db_password:DB_PASSWORD" "secret_key:SECRET_KEY"; do
+    nombre="${par%%:*}"; variable="${par#*:}"
+    valor="$(leer_env "$variable")"
+    [[ -n "$valor" ]] || falla "Falta ${variable} en .env. Ejecuta de nuevo: bash scripts/semana.sh 4"
+    printf '%s' "$valor" > ".secrets/${nombre}"
+    # El usuario no root del contenedor (10001) debe poder leerlo; la carpeta sigue en 700.
+    chmod 644 ".secrets/${nombre}"
+  done
 }
 
 necesita_docker() {
@@ -54,6 +78,6 @@ psql_como() {  # psql_como <usuario> <password> <sql>
   if [[ -n "${PSQL_CMD:-}" ]]; then
     PGPASSWORD="$2" $PSQL_CMD -h "${PGHOST:-127.0.0.1}" -U "$1" -d cenfopay -tAc "$3"
   else
-    docker compose exec -T -e PGPASSWORD="$2" db psql -h 127.0.0.1 -U "$1" -d cenfopay -tAc "$3"
+    docker compose exec -T -e PGPASSWORD="$2" db psql -h db -U "$1" -d cenfopay -tAc "$3"
   fi
 }

@@ -1,14 +1,23 @@
-"""Acceso a datos de CenfoPay (SQLite para pruebas, PostgreSQL en Docker)."""
+"""Acceso a datos de CenfoPay (CORREGIDO EN LA SEMANA 4).
+
+Cambios frente a la línea base:
+  * Las credenciales de PostgreSQL se piden al proveedor de secretos.
+  * Si la contraseña fue rotada (fallo de autenticación), se piden de nuevo
+    y se reintenta una vez: la rotación no exige reiniciar la aplicación.
+"""
+import logging
 import sqlite3
 
 from flask import current_app, g
 
 from . import seed
 
-try:  # psycopg2 solo es necesario cuando DB_ENGINE=postgres
+try:
     import psycopg2
 except ImportError:  # pragma: no cover
     psycopg2 = None
+
+log = logging.getLogger("cenfopay.db")
 
 
 def _cfg():
@@ -19,18 +28,29 @@ def _es_postgres():
     return _cfg()["DB_ENGINE"] == "postgres"
 
 
-def _conectar():
+def _conectar_postgres(forzar_credenciales=False):
     cfg = _cfg()
-    if _es_postgres():
-        return psycopg2.connect(
-            host=cfg["DB_HOST"],
-            port=cfg["DB_PORT"],
-            dbname=cfg["DB_NAME"],
-            user=cfg["DB_USER"],
-            password=cfg["DB_PASSWORD"],
-            connect_timeout=5,
-        )
-    return sqlite3.connect(cfg["SQLITE_PATH"])
+    usuario, password = current_app.extensions["secretos"].credenciales_db(forzar_credenciales)
+    return psycopg2.connect(
+        host=cfg["DB_HOST"],
+        port=cfg["DB_PORT"],
+        dbname=cfg["DB_NAME"],
+        user=usuario,
+        password=password,
+        connect_timeout=5,
+    )
+
+
+def _conectar():
+    if not _es_postgres():
+        return sqlite3.connect(_cfg()["SQLITE_PATH"])
+    try:
+        return _conectar_postgres()
+    except psycopg2.OperationalError as error:
+        if "authentication failed" not in str(error):
+            raise
+        log.warning("Autenticación rechazada por PostgreSQL: se solicitan credenciales nuevas")
+        return _conectar_postgres(forzar_credenciales=True)
 
 
 def get_db():
@@ -46,7 +66,6 @@ def close_db(_error=None):
 
 
 def _adaptar(sql):
-    """Convierte los marcadores '?' (estilo SQLite) a '%s' (estilo psycopg2)."""
     return sql.replace("?", "%s") if _es_postgres() else sql
 
 
@@ -69,11 +88,6 @@ def ejecutar(sql, parametros=()):
 
 
 def inicializar_sqlite():
-    """Crea el esquema y carga los datos ficticios (solo SQLite).
-
-    En PostgreSQL el esquema lo crea db/init/01-esquema.sql al levantar
-    el contenedor de base de datos.
-    """
     if _es_postgres():
         return
     conexion = get_db()

@@ -363,6 +363,12 @@ jobs:
             echo "VAULT_DEV_ROOT_TOKEN=no-se-usa-en-ci"
             echo "ZAP_IMAGE=ghcr.io/zaproxy/zaproxy:stable"
           } > .env
+          # compose.secretos.yml los entrega como archivos (/run/secrets): el contenedor
+          # tiene el disco en solo lectura y Docker no admite secretos «environment» ahí.
+          mkdir -p .secrets
+          printf '%s' "${DB_PASSWORD}" > .secrets/db_password
+          printf '%s' "${SECRET_KEY}" > .secrets/secret_key
+          chmod 644 .secrets/db_password .secrets/secret_key   # legibles por el usuario 10001 del contenedor
 
       # Valor único por corrida, oculto en los registros de Actions. Si aparece en
       # los registros de la aplicación, hay una fuga de contraseñas (CWE-532).

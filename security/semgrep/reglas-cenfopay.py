@@ -86,3 +86,7 @@ def tipo_cambio_inseguro():
 def tipo_cambio_seguro():
     # ok: cenfopay-requests-sin-verificacion
     return requests.get("https://api.ejemplo.test/tipo-cambio", timeout=10)
+
+
+# ok: cenfopay-secreto-embebido
+MODO_SECRETOS = os.getenv("SECRETS_PROVIDER", "entorno")
